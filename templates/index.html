@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Зээлийн скоринг</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">₮</span>
+        <div>
+          <h1>Зээлийн скоринг</h1>
+          <p>Машин сургалтад суурилсан зээлийн шийдвэрийн систем</p>
+        </div>
+      </div>
+      <div class="model-chip">
+        <span class="dot"></span>
+        {{ model_name }} · {{ model_version }}
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="card form-card">
+        <h2>Зээлдэгчийн мэдээлэл</h2>
+        <p class="card-sub">Бүх талбарыг бөглөөд скор тооцоолно уу.</p>
+
+        <form id="score-form" method="post" action="/" novalidate>
+          <div class="field">
+            <label for="monthly_income">Сарын цалин <span>₮</span></label>
+            <input type="number" id="monthly_income" name="monthly_income"
+                   inputmode="numeric" min="100000" step="10000"
+                   placeholder="3 000 000"
+                   value="{{ form.get('monthly_income', '') }}">
+            <p class="error" data-error-for="monthly_income">{{ errors.get('monthly_income', '') }}</p>
+          </div>
+
+          <div class="field">
+            <label for="employment_type">Ажил эрхлэлт</label>
+            <div class="select-wrap">
+              <select id="employment_type" name="employment_type">
+                <option value="" disabled {{ 'selected' if not form.get('employment_type') }}>Сонгоно уу…</option>
+                {% for item in employment_types %}
+                <option value="{{ item }}" {{ 'selected' if form.get('employment_type') == item }}>{{ item }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <p class="error" data-error-for="employment_type">{{ errors.get('employment_type', '') }}</p>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="employment_years">Ажилласан жил</label>
+              <input type="number" id="employment_years" name="employment_years"
+                     inputmode="decimal" min="0" max="60" step="0.5"
+                     placeholder="5"
+                     value="{{ form.get('employment_years', '') }}">
+              <p class="error" data-error-for="employment_years">{{ errors.get('employment_years', '') }}</p>
+            </div>
+
+            <div class="field">
+              <label for="requested_amount">Хүссэн дүн <span>₮</span></label>
+              <input type="number" id="requested_amount" name="requested_amount"
+                     inputmode="numeric" min="100000" step="100000"
+                     placeholder="30 000 000"
+                     value="{{ form.get('requested_amount', '') }}">
+              <p class="error" data-error-for="requested_amount">{{ errors.get('requested_amount', '') }}</p>
+            </div>
+          </div>
+
+          <button type="submit" class="submit-btn">
+            <span class="btn-label">Скор тооцоолох</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+          <p class="form-error" id="form-error"></p>
+        </form>
+
+        <div class="legend">
+          <div class="legend-item"><i class="pill good"></i> {{ approve_threshold }}+ Зөвшөөрөх</div>
+          <div class="legend-item"><i class="pill warn"></i> {{ review_threshold }}–{{ approve_threshold }} Гар шалгалт</div>
+          <div class="legend-item"><i class="pill bad"></i> &lt;{{ review_threshold }} Татгалзах</div>
+        </div>
+      </section>
+
+      <section class="card result-card {{ 'has-result' if result else 'is-empty' }}"
+               id="result-card"
+               data-tone="{{ result.decision.tone if result else '' }}">
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon">◎</div>
+          <h3>Үр дүн энд харагдана</h3>
+          <p>Мэдээллээ оруулаад «Скор тооцоолох» товчийг дарна уу.</p>
+        </div>
+
+        <div class="result-body" id="result-body">
+          <div class="gauge-wrap">
+            <svg class="gauge" viewBox="0 0 220 220" role="img" aria-label="Зээлийн скор">
+              <circle class="gauge-track" cx="110" cy="110" r="92"></circle>
+              <circle class="gauge-value" id="gauge-value" cx="110" cy="110" r="92"
+                      stroke-dasharray="578.05"
+                      stroke-dashoffset="{{ 578.05 * (1 - (result.score / 1000)) if result else 578.05 }}"></circle>
+            </svg>
+            <div class="gauge-center">
+              <div class="score" id="score-value">{{ result.score if result else '—' }}</div>
+              <div class="score-max">/ 1000</div>
+            </div>
+          </div>
+
+          <div class="decision" id="decision-badge">
+            <span class="decision-label" id="decision-label">{{ result.decision.label if result else '' }}</span>
+          </div>
+          <p class="decision-summary" id="decision-summary">{{ result.decision.summary if result else '' }}</p>
+
+          <div class="probs" id="probs">
+            {% set names = {'approved': 'Зөвшөөрөх', 'manual_review': 'Гар шалгалт', 'rejected': 'Татгалзах'} %}
+            {% for key, label in names.items() %}
+            <div class="prob-row" data-prob="{{ key }}">
+              <div class="prob-head">
+                <span>{{ label }}</span>
+                <b>{{ '%.1f'|format((result.probabilities.get(key, 0) * 100)) if result else '0.0' }}%</b>
+              </div>
+              <div class="bar"><i style="width: {{ (result.probabilities.get(key, 0) * 100) if result else 0 }}%"></i></div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="metrics" id="metrics">
+            <div class="metric">
+              <span>Дүн / сарын цалин</span>
+              <b data-metric="ratio">{{ result.metrics.amount_to_income_ratio if result else '—' }}x</b>
+            </div>
+            <div class="metric">
+              <span>Жилийн DTI</span>
+              <b data-metric="dti">{{ result.metrics.annual_dti if result else '—' }}</b>
+            </div>
+            <div class="metric">
+              <span>Загварын итгэл</span>
+              <b data-metric="confidence">{{ result.confidence if result else '—' }}%</b>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      Скор = P(зөвшөөрөх) × 1000 + P(гар шалгалт) × 400 — {{ model_name }} загварын магадлалаас тооцов.
+    </footer>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

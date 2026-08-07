@@ -1,0 +1,4 @@
+Flask>=3.0 # web
+scikit-learn>=1.6 # ML function
+joblib>=1.3 # model save, load
+numpy>=1.26 # math
