@@ -1,5 +1,7 @@
 """Зээлийн скоринг Flask веб апп."""
 
+import os
+
 from flask import Flask, jsonify, render_template, request
 
 from model_service import APPROVE_THRESHOLD, REVIEW_THRESHOLD, ModelBundle
@@ -71,7 +73,9 @@ def page_context(**extra) -> dict:
 @app.route("/", methods=["GET", "POST"])
 def index():
     """Форм харуулах, POST үед скорыг тооцоод буцааж рендерлэх."""
-    if request.method == "GET":
+    # Flask нь GET route дээр HEAD-ийг автоматаар нэмдэг тул POST-оос бусдыг
+    # хоосон формын хуудас гэж үзнэ.
+    if request.method != "POST":
         return render_template("index.html", **page_context())
 
     values, errors = parse_form(request.form)
@@ -115,4 +119,9 @@ def health():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    # Deploy хийх орчинд платформ нь PORT-оо өгдөг ба 0.0.0.0 дээр сонсож байж
+    # гаднаас холбогдоно. Локал дээр анхдагчаар 5000 порт дээр ажиллана.
+    port = int(os.environ.get("PORT", 5000))
+    host = os.environ.get("HOST", "0.0.0.0")
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(host=host, port=port, debug=debug)
